@@ -155,7 +155,6 @@ def test_authorized_hospital_can_replace_authorization_and_reauthenticate() -> N
         },
         validation=hospital_validation,
         hospital_provenance=hospital_provenance,
-        updated_passport=None,
     )
 
     hospital_context = create_caller_context(

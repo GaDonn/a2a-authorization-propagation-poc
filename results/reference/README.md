@@ -1,19 +1,19 @@
-# Original final experimental evidence
+# Reference results
 
-These files come from the supplied thesis project. They are separate from new execution results.
+These are the final observations and supporting reports from the thesis experiments. New runs write to `results/local/`.
 
-| Public file | Original project path | Handling |
-| --- | --- | --- |
-| `benchmark.csv` | `benchmark_results/step_e_final/step_e_benchmark.csv` | Byte-identical |
-| `benchmark_summary.json`, `benchmark_run.json` | Final benchmark summary and execution report in `step_e_final/` | Byte-identical |
-| `performance_summary.csv`, `attack_detection.csv`, `quality_metrics.json`, `analysis_report.json` | Corrected final tables and report in `benchmark_results/step_e_analysis/` | Byte-identical |
-| `environment.json` | `benchmark_results/step_e_final/environment.json` | Removed local interpreter/project paths; kept recorded versions and platform |
-| `adversarial_matrix.json` | `attack_results/step_d_updated_matrix/step_d_adversarial_matrix_report.json` | Removed stdout/stderr log dump and normalized test-file path |
-| `authorized_intermediary.json` | `attack_results/authorized_intermediary_limitation/authorized_intermediary_report.json` | Same log/path sanitization; retained observed outcome |
-| `normal_workflows.json` | `normal_workflow_results/normal_workflow_report.json` | Removed top-level stdout/stderr if present; normalized machine-local paths |
-| `sender_impersonation.json`, `replay_domains.json` | Corresponding final reports in `attack_results/` | Same diagnostic/path sanitization |
-| `figures/LatencyResults.*`, `figures/PayloadSizeResults.*` | `figs/` | Original PNG and PDF bytes retained |
+| Files | Content |
+| --- | --- |
+| `benchmark.csv` | Original 900-row dataset: 400 benign and 500 controlled attack observations |
+| `performance_summary.csv`, `attack_detection.csv`, `quality_metrics.json`, `analysis_report.json` | Tables and summaries calculated from that dataset |
+| `benchmark_summary.json`, `benchmark_run.json` | Original row validation and benchmark execution report |
+| `environment.json` | Recorded benchmark environment, with local executable/project paths removed |
+| `normal_workflows.json` | Four successful benign network workflows |
+| `adversarial_matrix.json` | Functional attack matrix, including the accepted scope-widening limitation |
+| `authorized_intermediary.json` | Separate shared-HMAC trust-boundary limitation case |
+| `sender_impersonation.json`, `replay_domains.json` | Sender impersonation and separate replay-domain evidence |
+| `figures/` | Original latency and payload distribution plots |
 
-The CSV contains 900 observations, including request and authorization nonces for traceability, but no private-key material. The recorded normal-workflow report retains synthetic request output; no raw service logs or terminal screenshots are included.
+The dataset, tables and figures are retained unchanged. Diagnostic log dumps and machine-local paths were removed from the selected supporting reports before publication. These historical reports retain their original experiment names, test paths and metadata; the current runners use descriptive names documented in `docs/reproducibility.md`.
 
-The historical source manifest matched every retained core source module and the benchmark implementation in the supplied ZIP, and the original before/after manifests matched each other. The public core was subsequently changed only for local secret configuration/loading, related comments and line endings. See `docs/source-manifest.csv` for exact original/public hashes and `docs/provenance.md` for the changes.
+The CSV includes experimental nonces, not private keys. Reproduce tables with `python -m scripts.analyze_benchmark` and figures with `python -m scripts.generate_thesis_plots_distributions` after setup.

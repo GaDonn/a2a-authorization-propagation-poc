@@ -24,7 +24,7 @@ The wire workflow is reimbursement-client → Patient Agent → Hospital Agent �
 
 ## Configuration names
 
-The supplied network runner and benchmark use different labels for the same incremental mechanism sets; labels are retained for traceability.
+The network runner and benchmark use different labels for the same incremental mechanism sets; labels are retained for traceability.
 
 | ID | Network runner label | Benchmark label | MODE | REQUEST_AUTHENTICATION |
 | --- | --- | --- | --- | --- |
@@ -34,3 +34,9 @@ The supplied network runner and benchmark use different labels for the same incr
 | C3 | `C3_extended_signed` | `C3_extended_plus_per_hop_security` | `extended` | `on` |
 
 The baseline and intermediate modes exist for comparison. `REPLAY_PROTECTION=off` is the benign network runner's setting for every row. Controlled request/artifact replay checks are exercised separately.
+
+## Reading the implementation
+
+Start with each agent's `agent_executor.py` to follow an incoming request. The `__main__.py` files configure the A2A server and AgentCard. For the benign application flow, follow `healthcare_factory.py`, `hospital_processing.py` and `insurance_processing.py`; for C1–C3, follow the security modules listed above.
+
+Agent processes support only `ATTACK=none`. The adversarial matrix and benchmark build controlled requests themselves. `tests/test_patient_agent_payload.py` exercises the real Patient executor with its outbound HTTP call replaced locally; `tests/test_agent_attack_configuration.py` checks that unsupported attack settings stop business processing.

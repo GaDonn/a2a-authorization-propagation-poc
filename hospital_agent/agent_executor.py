@@ -95,11 +95,12 @@ class HospitalAgentExecutor(AgentExecutor):
             f"TEXT RECEIVED BY HOSPITAL: {text}"
         )
 
+        # Agent processes run the benign workflow; attacks are injected by evaluation scripts.
         if ATTACK != "none":
             await event_queue.enqueue_event(
                 new_agent_text_message(
-                    "Hospital Agent Day 8: attack execution is temporarily "
-                    "disabled. Use ATTACK=none."
+                    "Hospital Agent does not support attack injection through ATTACK. "
+                    "Use ATTACK=none and run adversarial scenarios through the evaluation scripts."
                 )
             )
             return
@@ -293,7 +294,6 @@ class HospitalAgentExecutor(AgentExecutor):
             metadata,
             validation=validation,
             hospital_provenance=hospital_provenance,
-            updated_passport=None,
         )
 
         if MODE == "extended":

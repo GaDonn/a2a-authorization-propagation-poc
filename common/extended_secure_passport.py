@@ -18,7 +18,7 @@ from common.a2a_secure_passport_v1 import (
 )
 from common.config import PASSPORT_TTL_SECONDS
 from common.secure_passport import (
-    DEMO_SECRET,
+    SHARED_HMAC_KEY,
     InMemoryReplayCache,
     canonicalize_json,
     normalize_a2a_json,
@@ -57,7 +57,7 @@ def _sign_artifact(
     mechanism.
     """
     signature = hmac.new(
-        DEMO_SECRET,
+        SHARED_HMAC_KEY,
         canonicalize_json(
             _artifact_payload(artifact)
         ),

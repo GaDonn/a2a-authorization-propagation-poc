@@ -12,20 +12,15 @@ from common.agent_keys import (
     key_id_for_agent,
     load_agent_identity,
 )
-from common.request_authentication import (
-    create_request_authentication,
-    signature_base_bytes,
-    unsigned_envelope_dict,
-    verify_request_authentication,
-)
+from common.request_authentication import create_request_authentication, verify_request_authentication
 
 
 TEXT = "I want reimbursement for Claim/claim-001."
-MESSAGE_ID = "message-day15-001"
+MESSAGE_ID = "crypto-message-001"
 CREATED_AT = 1000
 EXPIRES_AT = 1060
 VALIDATION_TIME = 1001
-REQUEST_NONCE = "request-nonce-day15-001"
+REQUEST_NONCE = "crypto-request-nonce-001"
 
 PROTECTED_METADATA = {
     "healthcare_resources": {
@@ -53,9 +48,14 @@ PROTECTED_METADATA = {
             },
         }
     ],
-    "secure_passport": {
-        "passport_type": "extended",
-        "authorization_details_hash": "a" * 64,
+    SECURE_PASSPORT_URI: {
+        "clientId": "patient-agent",
+        "state": {"claim_reference": "Claim/claim-001"},
+    },
+    EXTENDED_SECURE_PASSPORT_URI: {
+        "version": "1.0",
+        "profile": "authorization-evidence",
+        "authorizationDetailsHash": "a" * 64,
     },
 }
 
@@ -285,11 +285,11 @@ def test_altered_message_id_is_cryptographically_rejected() -> None:
     # Alter the signed field and make the verifier expect the altered value.
     # This bypasses the simple equality guard and demonstrates that
     # message_id is part of the Ed25519 signature base.
-    envelope["message_id"] = "message-day15-999"
+    envelope["message_id"] = "crypto-message-999"
 
     result = verify(
         envelope,
-        expected_message_id="message-day15-999",
+        expected_message_id="crypto-message-999",
     )
 
     assert result["valid"] is False

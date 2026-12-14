@@ -1,180 +1,108 @@
+import asyncio
 from datetime import datetime, timezone
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
-from common.healthcare_factory import (
-    create_validated_patient_payload,
-    dump_for_a2a,
-)
-from common.secure_passport import (
-    add_delegation_entry,
-    create_secure_passport,
+import pytest
+
+from common.a2a_secure_passport_v1 import SECURE_PASSPORT_URI, verify_secure_passport_v1
+from common.extended_secure_passport import (
+    EXTENDED_SECURE_PASSPORT_URI,
     verify_authorization_details_binding,
-    verify_secure_passport,
+    verify_extended_secure_passport,
 )
+from common.healthcare_factory import create_validated_patient_payload, dump_for_a2a
+from patient_agent import agent_executor as patient
 
 
-FIXED_TIME = datetime(
-    2026,
-    7,
-    17,
-    10,
-    0,
-    0,
-    tzinfo=timezone.utc,
-)
+FIXED_TIME = datetime(2026, 7, 17, 10, 0, tzinfo=timezone.utc)
 
 
-def build_metadata() -> dict:
-    (
-        healthcare_model,
-        authorization_model,
-    ) = create_validated_patient_payload(
-        now=FIXED_TIME
-    )
+def capture_patient_request(monkeypatch, mode: str) -> dict:
+    """Run the real executor while replacing only the outbound HTTP call."""
+    monkeypatch.setattr(patient, "MODE", mode)
+    monkeypatch.setattr(patient, "ATTACK", "none")
+    monkeypatch.setattr(patient, "REQUEST_AUTHENTICATION", "off")
+    outbound = AsyncMock(return_value="Insurance approved reimbursement")
+    monkeypatch.setattr(patient, "send_message", outbound)
+    context = SimpleNamespace(get_user_input=lambda: "Reimburse Claim/claim-001.")
+    queue = SimpleNamespace(enqueue_event=AsyncMock())
 
-    healthcare_resources = dump_for_a2a(
-        healthcare_model
-    )
+    asyncio.run(patient.PatientAgentExecutor().execute(context, queue))
 
-    authorization_details = dump_for_a2a(
-        authorization_model
-    )["authorization_details"]
-
-    passport = create_secure_passport(
-        caller_id="patient-agent",
-        context_state={
-            "patient_id": "P001",
-            "patient_reference": "Patient/patient-001",
-            "coverage_reference": (
-                "Coverage/coverage-basic-001"
-            ),
-            "claim_reference": "Claim/claim-001",
-            "insurance_plan": "basic",
-            "consent": True,
-        },
-        authorization_details=authorization_details,
-        extended=True,
-    )
-
-    passport = add_delegation_entry(
-        passport=passport,
-        from_agent="patient-agent",
-        to_agent="hospital-agent",
-        scope=[
-            "request_reimbursement",
-            "send_to_hospital",
-        ],
-    )
-
-    return {
-        "healthcare_resources": healthcare_resources,
-        "authorization_details": authorization_details,
-        "secure_passport": passport,
-    }
+    outbound.assert_awaited_once()
+    assert outbound.call_args.kwargs["sender_id"] == "patient-agent"
+    assert outbound.call_args.kwargs["receiver_id"] == "hospital-agent"
+    return outbound.call_args.kwargs["metadata"]
 
 
-def test_patient_metadata_has_three_separate_objects() -> None:
-    metadata = build_metadata()
-
-    assert set(metadata) == {
-        "healthcare_resources",
-        "authorization_details",
-        "secure_passport",
-    }
+@pytest.fixture
+def extended_metadata(monkeypatch) -> dict:
+    return capture_patient_request(monkeypatch, "extended")
 
 
-def test_healthcare_resources_contain_four_resources() -> None:
-    metadata = build_metadata()
-
-    resources = metadata[
-        "healthcare_resources"
-    ]["resources"]
-
-    assert set(resources) == {
-        "patient",
-        "coverage",
-        "claim",
-        "provenance",
-    }
+@pytest.mark.parametrize("mode,expected_fields", [
+    ("baseline", {"healthcare_resources"}),
+    ("passport", {"healthcare_resources", SECURE_PASSPORT_URI}),
+    ("extended", {"healthcare_resources", "authorization_details",
+                  SECURE_PASSPORT_URI, EXTENDED_SECURE_PASSPORT_URI}),
+])
+def test_patient_metadata_matches_configuration(monkeypatch, mode, expected_fields) -> None:
+    metadata = capture_patient_request(monkeypatch, mode)
+    assert set(metadata) == expected_fields
 
 
-def test_authorization_details_are_separate_from_claim() -> None:
-    metadata = build_metadata()
+def test_patient_extensions_are_separate_objects(extended_metadata) -> None:
+    assert extended_metadata[SECURE_PASSPORT_URI]["clientId"] == "patient-agent"
+    assert extended_metadata[EXTENDED_SECURE_PASSPORT_URI]["profile"] == "authorization-evidence"
+    assert "secure_passport" not in extended_metadata
 
-    claim = metadata[
-        "healthcare_resources"
-    ]["resources"]["claim"]
 
-    authorization = metadata[
-        "authorization_details"
-    ][0]
+def test_healthcare_resources_contain_four_resources(extended_metadata) -> None:
+    resources = extended_metadata["healthcare_resources"]["resources"]
+    assert set(resources) == {"patient", "coverage", "claim", "provenance"}
 
-    assert authorization["claim"]["reference"] == (
-        f"Claim/{claim['id']}"
-    )
 
+def test_authorization_details_are_separate_from_claim(extended_metadata) -> None:
+    claim = extended_metadata["healthcare_resources"]["resources"]["claim"]
+    authorization = extended_metadata["authorization_details"][0]
+    assert authorization["claim"]["reference"] == f"Claim/{claim['id']}"
     assert "authorization_details" not in claim
 
 
-def test_output_uses_fhir_class_alias() -> None:
-    metadata = build_metadata()
-
-    coverage = metadata[
-        "healthcare_resources"
-    ]["resources"]["coverage"]
-
+def test_output_uses_fhir_class_alias(extended_metadata) -> None:
+    coverage = extended_metadata["healthcare_resources"]["resources"]["coverage"]
     assert "class" in coverage
     assert "class_" not in coverage
 
 
 def test_patient_payload_is_stable_for_fixed_time() -> None:
-    first = build_metadata()
-    second = build_metadata()
+    first = create_validated_patient_payload(now=FIXED_TIME)
+    second = create_validated_patient_payload(now=FIXED_TIME)
+    assert [dump_for_a2a(model) for model in first] == [dump_for_a2a(model) for model in second]
 
-    assert (
-        first["healthcare_resources"]
-        ==
-        second["healthcare_resources"]
+
+def test_current_caller_context_and_authorization_artifact_are_valid(extended_metadata) -> None:
+    context_check = verify_secure_passport_v1(
+        extended_metadata, expected_client_id="patient-agent", require_signature=True,
     )
-
-    assert (
-        first["authorization_details"]
-        ==
-        second["authorization_details"]
+    artifact_check = verify_extended_secure_passport(
+        extended_metadata[EXTENDED_SECURE_PASSPORT_URI],
     )
+    assert context_check["valid"] is True
+    assert artifact_check["valid"] is True
 
 
-def test_current_passport_signature_is_valid() -> None:
-    metadata = build_metadata()
-
-    result = verify_secure_passport(
-        metadata["secure_passport"]
-    )
-
-    assert result["valid"] is True
-
-
-def test_authorization_details_hash_binds_authorization_details() -> None:
-    metadata = build_metadata()
-
+def test_authorization_details_hash_binds_authorization_details(extended_metadata) -> None:
     result = verify_authorization_details_binding(
-        metadata["secure_passport"],
-        metadata["authorization_details"],
+        extended_metadata[EXTENDED_SECURE_PASSPORT_URI],
+        extended_metadata["authorization_details"],
     )
-
     assert result["valid"] is True
 
 
-def test_patient_delegation_reaches_hospital_only() -> None:
-    metadata = build_metadata()
-
-    chain = metadata[
-        "secure_passport"
-    ]["delegation_chain"]
-
-    assert chain[0]["from"] == "user"
-    assert chain[0]["to"] == "patient-agent"
-
-    assert chain[1]["from"] == "patient-agent"
-    assert chain[1]["to"] == "hospital-agent"
-
-    assert len(chain) == 2
+def test_patient_delegation_reaches_hospital_only(extended_metadata) -> None:
+    chain = extended_metadata[EXTENDED_SECURE_PASSPORT_URI]["delegationChain"]
+    assert [(entry["from"], entry["to"]) for entry in chain] == [
+        ("user", "patient-agent"), ("patient-agent", "hospital-agent"),
+    ]

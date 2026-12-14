@@ -32,12 +32,6 @@ dev = [
     "pytest>=9.1.1",
 ]
 
-[tool.lint]
-line-length = 110
-
-[tool.ruff.lint]
-ignore = ["E203"]
-
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

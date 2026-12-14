@@ -24,7 +24,6 @@ def build_app():
     agent_card = AgentCard(
         name="Patient Agent",
         description="Patient-facing agent that initiates reimbursement workflows.",
-        #url=f"http://127.0.0.1:{port}",
         version="0.1.0",
         default_input_modes=["text"],
         default_output_modes=["text"],

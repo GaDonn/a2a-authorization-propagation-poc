@@ -35,18 +35,20 @@ uv run pytest -q
 uv run python -m scripts.run_normal_workflow_matrix
 ```
 
-The original benchmark was run on Windows 11 with Python 3.14.6 and `a2a-sdk==1.0.0a0`. The recorded environment is available in `results/reference/environment.json`. `uv.lock` preserves the supplied dependency resolutions and pins the SDK version used in the experiment.
+The original benchmark was run on Windows 11 with Python 3.14.6 and `a2a-sdk==1.0.0a0`. The recorded environment is available in `results/reference/environment.json`. `uv.lock` pins the dependency versions, including the SDK version used in the experiment.
 
 The setup generates a local shared HMAC key and four Ed25519 key pairs, including `reimbursement-client`. Run each generation command once in a fresh checkout. Generated secrets are excluded by `.gitignore`. Existing key files and `.env` are never overwritten; reuse them for subsequent runs. `.env.example` documents the configuration rather than supplying a usable secret.
 
 The network runner starts and stops all three agents automatically on loopback ports **12000–12002**. Run network experiments sequentially with those ports available. New reports, logs and measurements go to `results/local/`.
+
+The agent processes support `ATTACK=none`. Adversarial scenarios are constructed by the evaluation scripts and tests, which inject or modify requests directly; they are not selected through the agents’ `ATTACK` setting.
 
 ## Reproduce the evaluation
 
 **Regenerate tables and plots from the original observations:**
 
 ```bash
-uv run python -m scripts.analyze_step_e_final
+uv run python -m scripts.analyze_benchmark
 uv run python -m scripts.generate_thesis_plots_distributions
 ```
 
@@ -55,7 +57,7 @@ These commands read `results/reference/benchmark.csv` and write to `results/loca
 **Run the functional adversarial matrix and the separate limitation case:**
 
 ```bash
-uv run python -m scripts.run_step_d_adversarial_matrix
+uv run python -m scripts.run_adversarial_matrix
 uv run python -m scripts.run_authorized_intermediary_case
 ```
 
@@ -64,9 +66,9 @@ The matrix contains 15 attack scenarios plus control checks. Its pytest report p
 **Collect a new benchmark with the original repetition count:**
 
 ```bash
-uv run python -m scripts.run_step_e_final_benchmark --runs 100
-uv run python -m scripts.analyze_step_e_final --input results/local/benchmark/step_e_benchmark.csv --output-dir results/local/new-analysis
-uv run python -m scripts.generate_thesis_plots_distributions --input results/local/benchmark/step_e_benchmark.csv --output-dir results/local/new-figures
+uv run python -m scripts.run_final_benchmark --runs 100
+uv run python -m scripts.analyze_benchmark --input results/local/benchmark/benchmark.csv --output-dir results/local/new-analysis
+uv run python -m scripts.generate_thesis_plots_distributions --input results/local/benchmark/benchmark.csv --output-dir results/local/new-figures
 ```
 
 The benchmark measures a **local security-processing pipeline**, not end-to-end network latency. Payload sizes are **serialized local benchmark objects**, not HTTP wire bytes. Fresh timings vary with the machine and runtime; fresh keys and nonces also change signatures. The fixed dataset reproduces the reported tables; new runs check behavior on your environment.
@@ -100,7 +102,7 @@ This is a research prototype. It uses local keys, a local trust store and proces
 | `results/local/` | Ignored outputs of new runs |
 | `docs/` | Architecture, assumptions, reproduction, result mapping and provenance |
 
-`common/secure_passport.py` retains canonicalization/replay utilities and compatibility helpers used by existing tests. The final C1/C2 split is implemented in the dedicated v1 and extended modules; the legacy combined-passport helpers are not the final C1 wire format.
+`common/secure_passport.py` contains shared canonicalization, HMAC-key configuration and replay-cache utilities. Caller context and authorization evidence are implemented in `a2a_secure_passport_v1.py` and `extended_secure_passport.py`.
 
 ## Citation and reuse
 
@@ -111,8 +113,6 @@ and the accompanying paper.
 - Master's thesis: *Trust and Identity Propagation in Agentic AI Systems* (NTNU, August 2026).
 - Paper: [Authorization Propagation in Agent2Agent Systems: An Experimental Security Evaluation of Multi-Hop Delegation](https://arxiv.org/abs/2611.07050) (arXiv preprint, November 2026).
 
-See [reuse status](docs/license-status.md) for license information
-and [publication steps](docs/publishing.md) for repository
-publication instructions.
+No project-wide reuse license is specified. Code provenance and distribution changes are described in [provenance](docs/provenance.md).
 
 This repository does not include the thesis or paper PDFs.

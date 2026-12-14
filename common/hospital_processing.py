@@ -172,7 +172,6 @@ def prepare_hospital_forward_metadata(
     *,
     validation: HospitalValidationResult,
     hospital_provenance: ProvenanceResource,
-    updated_passport: dict | None = None,
 ) -> dict:
     outgoing = copy.deepcopy(received_metadata)
 
@@ -181,8 +180,5 @@ def prepare_hospital_forward_metadata(
         by_alias=True,
         mode="json",
     )
-
-    if updated_passport is not None:
-        outgoing["secure_passport"] = copy.deepcopy(updated_passport)
 
     return outgoing

@@ -34,8 +34,6 @@ class PatientAgentExecutor(AgentExecutor):
         context: RequestContext,
         event_queue: EventQueue,
     ) -> None:
-        user_text = context.get_user_input()
-
         log_agent_header(
             "patient-agent",
             MODE,
@@ -81,14 +79,11 @@ class PatientAgentExecutor(AgentExecutor):
 
         print(f"USER TEXT: {text}")
 
-        # Day 7 evaluates only the benign Patient Agent output.
-        # Attack generation will be restored after all agents have been
-        # migrated to the revised data model.
+        # Agent processes run the benign workflow; attacks are injected by evaluation scripts.
         if ATTACK != "none":
             response = (
-                "Patient Agent Day 7: attack execution is temporarily "
-                "disabled. Use ATTACK=none while validating the revised "
-                "Patient Agent payload."
+                "Patient Agent does not support attack injection through ATTACK. "
+                "Use ATTACK=none and run adversarial scenarios through the evaluation scripts."
             )
 
             await event_queue.enqueue_event(

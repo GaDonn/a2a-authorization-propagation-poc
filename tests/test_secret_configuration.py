@@ -23,8 +23,8 @@ def test_explicit_secret_takes_precedence_over_local_dotenv() -> None:
     environment = dict(os.environ, A2A_HMAC_SECRET="ab" * 32)
     completed = subprocess.run(
         [sys.executable, "-c",
-         "from common.secure_passport import DEMO_SECRET; "
-         "assert DEMO_SECRET == bytes.fromhex('ab' * 32)"],
+         "from common.secure_passport import SHARED_HMAC_KEY; "
+         "assert SHARED_HMAC_KEY == bytes.fromhex('ab' * 32)"],
         env=environment, capture_output=True, text=True,
     )
     assert completed.returncode == 0, completed.stderr

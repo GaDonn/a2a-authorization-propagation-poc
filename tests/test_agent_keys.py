@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from pathlib import Path
 
 import pytest
 
@@ -55,7 +54,7 @@ def test_trust_store_contains_public_keys_only() -> None:
 
 
 def test_each_agent_can_verify_its_own_signature() -> None:
-    payload = b"day-11-key-model"
+    payload = b"agent-key-model"
 
     for agent_id in AGENT_IDS:
         identity = load_agent_identity(agent_id)

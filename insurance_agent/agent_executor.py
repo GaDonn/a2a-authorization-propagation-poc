@@ -95,11 +95,12 @@ class InsuranceAgentExecutor(AgentExecutor):
             f"TEXT RECEIVED BY INSURANCE: {text}"
         )
 
+        # Agent processes run the benign workflow; attacks are injected by evaluation scripts.
         if ATTACK != "none":
             await event_queue.enqueue_event(
                 new_agent_text_message(
-                    "Insurance Agent Day 9: attack execution is temporarily "
-                    "disabled. Use ATTACK=none."
+                    "Insurance Agent does not support attack injection through ATTACK. "
+                    "Use ATTACK=none and run adversarial scenarios through the evaluation scripts."
                 )
             )
             return
