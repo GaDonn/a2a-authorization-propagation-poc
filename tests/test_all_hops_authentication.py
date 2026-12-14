@@ -207,14 +207,6 @@ def test_all_hops_use_distinct_message_ids_and_nonces() -> None:
         hop.message.message_id
         for hop in hops
     }
-    nonces = {
-        hop.message.metadata[
-            "request_authentication"
-        ].struct_value.fields["nonce"].string_value
-        if False else None
-        for hop in []
-    }
-
     assert len(message_ids) == 3
 
     # Re-read through protobuf JSON conversion by verifying each hop and

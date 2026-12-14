@@ -1,6 +1,6 @@
 # Authorization propagation in delegated A2A workflows
 
-![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![A2A](https://img.shields.io/badge/Protocol-Agent2Agent-087F8C)
 ![Research](https://img.shields.io/badge/Research-Master's_Thesis-7849A5)
 ![NTNU](https://img.shields.io/badge/NTNU-2026-00509E)
@@ -19,13 +19,13 @@ A reimbursement client contacts the Patient Agent, which prepares a synthetic cl
 | C0 | Baseline A2A workflow | Agent executors and application processing |
 | C1 | Secure Passport Extension v1 caller context, with Ed25519 state signatures | `common/a2a_secure_passport_v1.py` |
 | C2 | Separate shared-HMAC authorization evidence: origin context, authorization hash, expected delegation path, expiry and optional artifact replay checks | `common/extended_secure_passport.py` |
-| C3 | C2 plus a project-specific Ed25519 envelope for each direct request: sender, receiver, message, protected metadata, expiry and optional request replay checks | `common/request_authentication.py`, `common/fail_closed.py` |
+| C3 | C2 plus a project-specific Ed25519 envelope for each direct request: sender, receiver, message, protected metadata, expiry and request replay checks | `common/request_authentication.py`, `common/fail_closed.py` |
 
-Replay caches are enabled explicitly by the replay experiments. The benign network matrix runs with replay protection off in all four configurations. See [architecture](docs/architecture.md) for the configuration names used by each runner.
+The two replay domains have separate controls. Agent processes check request nonces whenever `REQUEST_AUTHENTICATION=on`. `REPLAY_PROTECTION` controls authorization-artifact replay at Insurance; the benign network matrix sets it to `off`, including in C3. Evaluation scripts select their caches explicitly. See [architecture](docs/architecture.md) for details and configuration names.
 
 ## Quick start
 
-Install Python **3.10 or later** and `uv`, then run these commands from the repository root:
+Install Python **3.11 or later** and `uv`, then run these commands from the repository root:
 
 ```bash
 uv sync --frozen
@@ -35,7 +35,7 @@ uv run pytest -q
 uv run python -m scripts.run_normal_workflow_matrix
 ```
 
-The original benchmark was run on Windows 11 with Python 3.14.6 and `a2a-sdk==1.0.0a0`. The recorded environment is available in `results/reference/environment.json`. `uv.lock` pins the dependency versions, including the SDK version used in the experiment.
+The original benchmark was run on Windows 11 with Python 3.14.6 and `a2a-sdk==1.0.0a0`. The recorded environment is available in `results/reference/environment.json`. The current `uv.lock` retains that SDK version and updates other dependencies for maintenance; it is not an exact snapshot of the historical environment. Original observations remain in `results/reference/`.
 
 The setup generates a local shared HMAC key and four Ed25519 key pairs, including `reimbursement-client`. Run each generation command once in a fresh checkout. Generated secrets are excluded by `.gitignore`. Existing key files and `.env` are never overwritten; reuse them for subsequent runs. `.env.example` documents the configuration rather than supplying a usable secret.
 
@@ -61,7 +61,7 @@ uv run python -m scripts.run_adversarial_matrix
 uv run python -m scripts.run_authorized_intermediary_case
 ```
 
-The matrix contains 15 attack scenarios plus control checks. Its pytest report passes when the expected behavior is observed, including acceptance of the known scope-widening gap. A passing authorized-intermediary test likewise confirms that the manipulated authorization is accepted; it does not claim that this attack is prevented.
+The matrix contains 15 attack scenarios plus control checks. Its pytest report passes when the expected behavior is observed, including acceptance of widened scope by the isolated delegation-path verifier. That layer test is not an end-to-end bypass of artifact integrity or C3 authentication. A passing authorized-intermediary test confirms that the manipulated authorization is accepted when the intermediary holds the required keys; it does not claim that this attack is prevented.
 
 **Collect a new benchmark with the original repetition count:**
 
@@ -79,7 +79,7 @@ For additional network impersonation and replay evidence, see [reproducibility](
 
 | Evaluation | Recorded result |
 | --- | --- |
-| Functional matrix | 14 of 15 attack scenarios rejected; scope widening accepted |
+| Functional matrix | 14 of 15 attack scenarios rejected at the tested boundary; scope widening accepted by the isolated path verifier |
 | Authorized intermediary with the shared HMAC key | Modified authorization accepted despite valid downstream checks |
 | Repeated benign conditions | 400/400 accepted: 100 observations per C0–C3 configuration |
 | Five selected repeated attack conditions | 500/500 rejected: 100 observations per condition |

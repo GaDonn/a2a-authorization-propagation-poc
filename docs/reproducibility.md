@@ -28,7 +28,9 @@ The historical table generator should reproduce all numeric cells in `performanc
 
 New benchmark runs use fresh secrets, keys, timestamps and UUID nonces, so signatures and measurements need not match the historical run. Nonce length or timings may affect payload-size and timing distributions. Compare accepted/rejected behavior, measurement scope and repetition counts before comparing performance.
 
-The original Windows environment is recorded in `results/reference/environment.json`. The lockfile contains plotting dependencies newer than the original benchmark run, so rendered figures may differ in typography or layout.
+The original Windows environment is recorded in `results/reference/environment.json`. The current lockfile includes maintenance updates to runtime and plotting dependencies while retaining `a2a-sdk==1.0.0a0`; it does not recreate every historical package version. New measurements describe the current environment. Plot rendering may differ in typography or layout.
+
+Current setup requires Python 3.11 or later. When updating an existing checkout, run `uv sync --frozen` to install the refreshed lockfile and reuse the existing `.env` and key files. Run the tests and experiments again before comparing new measurements with the reference data.
 
 ## Troubleshooting
 

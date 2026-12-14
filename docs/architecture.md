@@ -20,7 +20,12 @@ The wire workflow is reimbursement-client → Patient Agent → Hospital Agent �
 
 `common/healthcare_factory.py` loads synthetic templates, sets fresh timestamps and validates cross-resource consistency. `common/hospital_processing.py` and `common/insurance_processing.py` implement application checks. `common/wire_client.py` handles the SDK wire representation. Canonicalization uses RFC 8785 with integral-float normalization for protobuf Struct values.
 
-`common/fail_closed.py` checks inbound C3 requests before business processing. The two replay domains have separate process-local caches. Nonces are consumed after required checks succeed. Replay tests explicitly enable the relevant caches; optional replay protection is not enabled merely by choosing a C2/C3 mode.
+`common/fail_closed.py` checks inbound C3 requests before business processing. The two replay domains have separate process-local caches:
+
+- **Request replay:** all three agent executors check and consume request nonces whenever `REQUEST_AUTHENTICATION=on`. Consumption follows successful request-envelope verification and precedes C1/C2 and application validation. This check is independent of `REPLAY_PROTECTION`.
+- **Authorization-artifact replay:** Insurance checks artifact nonces only when `MODE=extended` and `REPLAY_PROTECTION=on`. It consumes the nonce after the artifact, authorization binding, delegation path and application inputs have passed validation, before making the reimbursement decision.
+
+Evaluation scripts and isolated tests supply their own caches explicitly. Both cache types are local to the process and are cleared on restart.
 
 ## Configuration names
 
@@ -33,7 +38,7 @@ The network runner and benchmark use different labels for the same incremental m
 | C2 | `C2_extended` | `C2_extended_secure_passport` | `extended` | `off` |
 | C3 | `C3_extended_signed` | `C3_extended_plus_per_hop_security` | `extended` | `on` |
 
-The baseline and intermediate modes exist for comparison. `REPLAY_PROTECTION=off` is the benign network runner's setting for every row. Controlled request/artifact replay checks are exercised separately.
+The baseline and intermediate modes exist for comparison. The benign network runner sets `REPLAY_PROTECTION=off` for every row, disabling authorization-artifact replay checks. Request replay checks remain active in its C3 row because that row sets `REQUEST_AUTHENTICATION=on`. Dedicated experiments exercise repeated requests and artifacts separately.
 
 ## Reading the implementation
 
